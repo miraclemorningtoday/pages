@@ -1,0 +1,1853 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DECAF PLANT · DIGITAL TWIN (시각 현황판)</title>
+  <style>
+    /* ==========================================================================
+       1. 네오-인더스트리얼 디지털 트윈 디자인 토큰 (100% 오프라인 · ZERO CDN)
+       ========================================================================== */
+    :root {
+      --bg-obsidian: #070B12;
+      --bg-deep: #0D1422;
+      --bg-panel: rgba(13, 20, 34, 0.84);
+      --bg-card: rgba(15, 23, 42, 0.76);
+      --bg-input: rgba(7, 11, 18, 0.92);
+
+      --border-subtle: rgba(148, 163, 184, 0.16);
+      --border-mid: rgba(148, 163, 184, 0.30);
+      --border-bright: rgba(148, 163, 184, 0.48);
+
+      --text-primary: #F8FAFC;
+      --text-secondary: #94A3B8;
+      --text-muted: #64748B;
+
+      --pipe-off: #162033;
+      --pipe-core-off: #2A3852;
+
+      /* 공정 계통별 네온 컬러 */
+      --violet: #A855F7;   /* 카본 순환 (P-C1, P-C2) */
+      --amber: #F59E0B;    /* 추출 순환 (P-T1, P-T2) */
+      --cyan: #06B6D4;     /* G1 <-> G2 이송 (P-G12, P-G21) */
+      --sky: #38BDF8;      /* 정제수 보충 (DI Water) */
+      --emerald: #10B981;  /* 정상 / 동기화 */
+      --coral: #FB7185;    /* 흡수 손실 / 배출 차감 */
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-obsidian);
+      background-image:
+        radial-gradient(circle at 14% 18%, rgba(168, 85, 247, 0.08), transparent 36%),
+        radial-gradient(circle at 86% 18%, rgba(245, 158, 11, 0.08), transparent 36%),
+        radial-gradient(circle at 50% 52%, rgba(6, 182, 212, 0.06), transparent 44%),
+        linear-gradient(rgba(148, 163, 184, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.035) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+      color: var(--text-primary);
+      font-family: system-ui, -apple-system, "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", sans-serif;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum";
+    }
+
+    button, input, select {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    /* ==========================================================================
+       2. 상단 슬림 글래스 HUD 바 (60px)
+       ========================================================================== */
+    .top-hud {
+      height: 60px;
+      min-height: 60px;
+      padding: 0 16px;
+      background: linear-gradient(180deg, rgba(13, 20, 34, 0.95) 0%, rgba(7, 11, 18, 0.9) 100%);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 30;
+    }
+
+    .hud-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      background: var(--cyan);
+      box-shadow: 0 0 12px var(--cyan);
+      transform: rotate(45deg);
+      flex-shrink: 0;
+    }
+
+    .brand-titles {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .brand-main {
+      font-size: 0.92rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #F8FAFC;
+      white-space: nowrap;
+    }
+
+    .brand-sub {
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .clock-pill {
+      display: inline-flex;
+      align-items: center;
+      height: 28px;
+      padding: 0 9px;
+      border-radius: 7px;
+      background: rgba(2, 6, 23, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      color: #E2E8F0;
+      font-size: 0.74rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      white-space: nowrap;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(15, 23, 42, 0.85);
+      color: #CBD5E1;
+    }
+
+    .sync-pill.local-ok {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #34D399;
+    }
+
+    .sync-pill.cloud-ok {
+      background: rgba(6, 182, 212, 0.16);
+      border-color: rgba(6, 182, 212, 0.55);
+      color: #22D3EE;
+    }
+
+    .sync-pill.cloud-off {
+      background: rgba(251, 113, 133, 0.16);
+      border-color: rgba(251, 113, 133, 0.5);
+      color: #FDA4AF;
+    }
+
+    .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 8px currentColor;
+      animation: pulseDot 1.6s infinite;
+    }
+
+    /* 중앙 KPI 알약 그룹 */
+    .hud-kpis {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .hud-kpis::-webkit-scrollbar { display: none; }
+
+    .kpi-pill {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      height: 38px;
+      padding: 0 10px;
+      border-radius: 9px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      white-space: nowrap;
+    }
+
+    .kpi-col {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .kpi-lbl {
+      font-size: 0.63rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .kpi-val {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .gce-bar-wrap {
+      width: 60px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(30, 41, 59, 0.9);
+      overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+
+    .gce-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #06B6D4, #38BDF8);
+      border-radius: 999px;
+      transition: width 0.3s ease, background 0.3s ease;
+    }
+
+    .kpi-pill.rate-pill { border-color: rgba(6, 182, 212, 0.4); background: rgba(6, 182, 212, 0.1); }
+    .kpi-pill.rate-pill .kpi-val { color: #22D3EE; }
+    .kpi-pill.loss-pill { border-color: rgba(251, 113, 133, 0.4); background: rgba(251, 113, 133, 0.1); }
+    .kpi-pill.loss-pill .kpi-val { color: #FB7185; }
+    .kpi-pill.water-pill { border-color: rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.1); }
+    .kpi-pill.water-pill .kpi-val { color: #38BDF8; }
+    .kpi-pill.pump-pill { border-color: rgba(16, 185, 129, 0.4); background: rgba(16, 185, 129, 0.1); }
+    .kpi-pill.pump-pill .kpi-val { color: #34D399; }
+
+    /* 우측 액션 버튼 그룹 */
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .hud-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 34px;
+      padding: 0 11px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      text-decoration: none;
+      border: 1px solid var(--border-mid);
+      background: rgba(15, 23, 42, 0.85);
+      color: #E2E8F0;
+      transition: all 0.15s ease;
+    }
+
+    .hud-btn:hover {
+      background: rgba(30, 41, 59, 0.95);
+      border-color: var(--border-bright);
+      transform: translateY(-1px);
+    }
+
+    .hud-btn-control {
+      background: rgba(168, 85, 247, 0.18);
+      border-color: rgba(168, 85, 247, 0.5);
+      color: #E9D5FF;
+    }
+    .hud-btn-control:hover {
+      background: rgba(168, 85, 247, 0.3);
+      box-shadow: 0 0 12px rgba(168, 85, 247, 0.35);
+    }
+
+    .hud-btn-csv {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.22), rgba(56, 189, 248, 0.16));
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #E0F2FE;
+    }
+    .hud-btn-csv:hover {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.36), rgba(56, 189, 248, 0.28));
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+    }
+
+    /* ==========================================================================
+       3. 메인 대형 SVG P&ID 캔버스 (화면 88% 점유)
+       ========================================================================== */
+    .canvas-stage {
+      flex: 1;
+      width: 100%;
+      height: calc(100vh - 102px);
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #pidCanvas {
+      width: 100%;
+      height: 100%;
+      max-width: 1920px;
+      background: radial-gradient(circle at 50% 50%, rgba(15, 23, 42, 0.88) 0%, rgba(7, 11, 18, 0.98) 100%);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.78),
+        inset 0 0 48px rgba(6, 182, 212, 0.04);
+    }
+
+    /* ==========================================================================
+       4. SVG 배관, 네온 유체 흐름, 펌프 임펠러, 배출 알림 애니메이션
+       ========================================================================== */
+    .pipe-outer {
+      fill: none;
+      stroke: var(--pipe-off);
+      stroke-width: 11;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: stroke 0.25s ease, filter 0.25s ease;
+    }
+
+    .pipe-inner {
+      fill: none;
+      stroke: var(--pipe-core-off);
+      stroke-width: 3.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: stroke 0.25s ease;
+    }
+
+    .pipe-flow {
+      fill: none;
+      stroke-width: 4.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 12 14;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .pipe-flow.active {
+      opacity: 1;
+      animation: flowDash 0.7s linear infinite;
+    }
+
+    /* 카본 순환 (Neon Violet #A855F7) */
+    .pipe-outer.lit-violet { stroke: rgba(168, 85, 247, 0.34); filter: drop-shadow(0 0 8px rgba(168, 85, 247, 0.8)); }
+    .pipe-inner.lit-violet { stroke: rgba(168, 85, 247, 0.58); }
+    .pipe-flow.lit-violet { stroke: #C084FC; }
+
+    /* 추출 순환 (Neon Amber #F59E0B) */
+    .pipe-outer.lit-amber { stroke: rgba(245, 158, 11, 0.34); filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.8)); }
+    .pipe-inner.lit-amber { stroke: rgba(245, 158, 11, 0.58); }
+    .pipe-flow.lit-amber { stroke: #FBBF24; }
+
+    /* G1 <-> G2 이송 (Neon Cyan #06B6D4) */
+    .pipe-outer.lit-cyan { stroke: rgba(6, 182, 212, 0.34); filter: drop-shadow(0 0 8px rgba(6, 182, 212, 0.8)); }
+    .pipe-inner.lit-cyan { stroke: rgba(6, 182, 212, 0.58); }
+    .pipe-flow.lit-cyan { stroke: #22D3EE; }
+
+    /* 정제수 보충 (Neon Sky #38BDF8) */
+    .pipe-outer.lit-sky { stroke: rgba(56, 189, 248, 0.42); filter: drop-shadow(0 0 9px rgba(56, 189, 248, 0.9)); }
+    .pipe-inner.lit-sky { stroke: rgba(56, 189, 248, 0.65); }
+    .pipe-flow.lit-sky { stroke: #7DD3FC; }
+
+    /* 펌프 애니메이션 */
+    .pump-glow-ring {
+      opacity: 0;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    .pump-node.is-on .pump-glow-ring {
+      opacity: 1;
+      animation: radarPulse 1.4s ease-out infinite;
+    }
+
+    .pump-rotor {
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    .pump-node.is-on .pump-rotor {
+      animation: spinRotor 0.72s linear infinite;
+    }
+
+    .wave-path { animation: waveMove 3.2s linear infinite; }
+
+    .carbon-bubbles { opacity: 0; transition: opacity 0.25s ease; }
+    .carbon-bubbles.active { opacity: 1; }
+    .cb-1 { animation: riseUp 1.6s linear infinite; }
+    .cb-2 { animation: riseUp 1.9s linear infinite 0.5s; }
+    .cb-3 { animation: riseUp 1.45s linear infinite 0.95s; }
+
+    .water-pulse-badge { opacity: 0; transition: opacity 0.25s ease; }
+    .water-pulse-badge.show { opacity: 1; }
+
+    .discharge-chute { transition: stroke 0.25s ease, fill 0.25s ease, filter 0.25s ease; }
+    .discharge-chute.active {
+      stroke: #FB7185;
+      fill: rgba(251, 113, 133, 0.28);
+      filter: drop-shadow(0 0 10px rgba(251, 113, 133, 0.9));
+    }
+
+    .discharge-alert {
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .discharge-alert.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .flow-chevron { opacity: 0.24; transition: opacity 0.2s ease; }
+    .flow-chevron.active { opacity: 1; }
+
+    @keyframes flowDash { to { stroke-dashoffset: -26; } }
+    @keyframes spinRotor { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes radarPulse {
+      0% { transform: scale(0.96); opacity: 0.9; }
+      100% { transform: scale(1.65); opacity: 0; }
+    }
+    @keyframes waveMove { from { transform: translateX(0); } to { transform: translateX(-48px); } }
+    @keyframes riseUp {
+      0% { transform: translateY(0); opacity: 0; }
+      20% { opacity: 0.95; }
+      85% { opacity: 0.9; }
+      100% { transform: translateY(-135px); opacity: 0; }
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.8); }
+    }
+
+    /* ==========================================================================
+       5. 하단 슬림 상태 티커 바 (42px)
+       ========================================================================== */
+    .bottom-ticker {
+      height: 42px;
+      min-height: 42px;
+      padding: 0 16px;
+      background: rgba(11, 17, 32, 0.94);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      font-size: 0.73rem;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .bottom-ticker::-webkit-scrollbar { display: none; }
+
+    .legend-group {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      white-space: nowrap;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: #CBD5E1;
+      font-weight: 700;
+    }
+
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .ticker-logs {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      white-space: nowrap;
+      color: var(--text-secondary);
+      min-width: 0;
+    }
+
+    .ticker-entry {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid var(--border-subtle);
+      color: #E2E8F0;
+      font-weight: 600;
+    }
+
+    .ticker-time {
+      color: #38BDF8;
+      font-weight: 800;
+    }
+
+    /* ==========================================================================
+       6. 원격 동기화 설정 모달 & 토스트
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.82);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-box {
+      width: 100%;
+      max-width: 480px;
+      background: #0F172A;
+      border: 1px solid var(--border-bright);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.78);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 10px;
+    }
+
+    .modal-title {
+      font-size: 1rem;
+      font-weight: 800;
+      color: #F8FAFC;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .form-input, .form-select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-mid);
+      color: var(--text-primary);
+      font-size: 0.84rem;
+      outline: none;
+    }
+
+    .form-input:focus, .form-select:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.2);
+    }
+
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .mode-btn {
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-mid);
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+      font-weight: 800;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .mode-btn.active {
+      background: rgba(6, 182, 212, 0.18);
+      border-color: var(--cyan);
+      color: #22D3EE;
+    }
+
+    .cloud-fields {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      padding: 12px;
+      border-radius: 10px;
+      background: rgba(7, 11, 18, 0.65);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .cloud-fields.hidden { display: none; }
+
+    .test-result {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 8px 10px;
+      border-radius: 7px;
+      display: none;
+    }
+    .test-result.ok {
+      display: block;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      color: #34D399;
+    }
+    .test-result.err {
+      display: block;
+      background: rgba(251, 113, 133, 0.14);
+      border: 1px solid rgba(251, 113, 133, 0.45);
+      color: #FDA4AF;
+    }
+
+    .modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .toast-box {
+      position: fixed;
+      bottom: 52px;
+      right: 16px;
+      background: #0F172A;
+      border: 1px solid var(--cyan);
+      color: var(--text-primary);
+      padding: 9px 15px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.68);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 120;
+    }
+    .toast-box.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================================================
+       1. 상단 슬림 글래스 HUD 바
+       ======================================================================== -->
+  <header class="top-hud">
+    <div class="hud-left">
+      <span class="brand-mark"></span>
+      <div class="brand-titles">
+        <span class="brand-main">DECAF PLANT · DIGITAL TWIN</span>
+        <span class="brand-sub">실시간 시각 현황판 (READ-ONLY)</span>
+      </div>
+      <span id="kstClock" class="clock-pill tabular">0000-00-00 00:00:00</span>
+      <span id="syncPill" class="sync-pill local-ok">
+        <span class="sync-dot"></span>
+        <span id="syncText">로컬 동기화</span>
+      </span>
+    </div>
+
+    <div class="hud-kpis tabular">
+      <!-- 총 GCE 보유량 -->
+      <div class="kpi-pill">
+        <div class="kpi-col">
+          <span class="kpi-lbl">총 GCE (기준 3,000 L)</span>
+          <span id="kpiTotalGce" class="kpi-val">3,000.0 L <span style="color:#34D399; font-size:0.72rem;">(0.0L)</span></span>
+        </div>
+        <div class="gce-bar-wrap">
+          <div id="kpiGceBar" class="gce-bar-fill"></div>
+        </div>
+      </div>
+
+      <!-- 흡수율 -->
+      <div class="kpi-pill rate-pill">
+        <div class="kpi-col">
+          <span class="kpi-lbl">흡수율 (L/kg)</span>
+          <span id="kpiRate" class="kpi-val">1.00 L/kg</span>
+        </div>
+      </div>
+
+      <!-- 금일 흡수 손실 -->
+      <div class="kpi-pill loss-pill">
+        <div class="kpi-col">
+          <span class="kpi-lbl">금일 흡수 손실</span>
+          <span id="kpiLoss" class="kpi-val">-0.0 L</span>
+        </div>
+      </div>
+
+      <!-- 금일 정제수 보충 -->
+      <div class="kpi-pill water-pill">
+        <div class="kpi-col">
+          <span class="kpi-lbl">금일 정제수 보충</span>
+          <span id="kpiWater" class="kpi-val">+0.0 L</span>
+        </div>
+      </div>
+
+      <!-- 가동 펌프 -->
+      <div class="kpi-pill pump-pill">
+        <div class="kpi-col">
+          <span class="kpi-lbl">가동 펌프</span>
+          <span id="kpiPumps" class="kpi-val">0 / 6</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-actions">
+      <button type="button" id="btnOpenSyncModal" class="hud-btn">⚙️ 동기화</button>
+      <a href="./control.html" target="_blank" rel="noopener" class="hud-btn hud-btn-control">조작반 열기</a>
+      <button type="button" id="btnExportCsv" class="hud-btn hud-btn-csv">통합 CSV 일지 내보내기</button>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       2. 메인 대형 2D P&ID SVG 캔버스
+       ======================================================================== -->
+  <main class="canvas-stage">
+    <svg id="pidCanvas" viewBox="0 0 1800 920" preserveAspectRatio="xMidYMid meet" role="img" aria-label="디카페인 생산공정 실시간 P&ID 시각 현황판">
+      <defs>
+        <pattern id="svgGrid" width="30" height="30" patternUnits="userSpaceOnUse">
+          <circle cx="2" cy="2" r="0.9" fill="rgba(148, 163, 184, 0.14)" />
+        </pattern>
+
+        <linearGradient id="gceGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#06B6D4" stop-opacity="0.82" />
+          <stop offset="100%" stop-color="#0369A1" stop-opacity="0.95" />
+        </linearGradient>
+
+        <linearGradient id="extractGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.64" />
+          <stop offset="100%" stop-color="#B45309" stop-opacity="0.86" />
+        </linearGradient>
+
+        <pattern id="carbonBed" width="14" height="14" patternUnits="userSpaceOnUse">
+          <rect width="14" height="14" fill="#090F1D" />
+          <circle cx="4" cy="4" r="2.3" fill="#1E293B" />
+          <circle cx="10" cy="9" r="2.6" fill="#334155" />
+          <circle cx="11" cy="3" r="1.4" fill="#A855F7" fill-opacity="0.34" />
+        </pattern>
+
+        <pattern id="beanBed" width="24" height="18" patternUnits="userSpaceOnUse">
+          <rect width="24" height="18" fill="rgba(132, 204, 22, 0.24)" />
+          <ellipse cx="7" cy="6" rx="5" ry="2.8" transform="rotate(-18 7 6)" fill="#A3E635" stroke="#4D7C0F" stroke-width="0.85" />
+          <line x1="4" y1="7" x2="10" y2="5" stroke="#365314" stroke-width="0.7" />
+          <ellipse cx="17" cy="12" rx="5" ry="2.8" transform="rotate(20 17 12)" fill="#BEF264" stroke="#4D7C0F" stroke-width="0.85" />
+          <line x1="14" y1="11" x2="20" y2="13" stroke="#365314" stroke-width="0.7" />
+        </pattern>
+
+        <clipPath id="clipC1"><rect x="112" y="132" width="146" height="196" rx="16" /></clipPath>
+        <clipPath id="clipG1"><rect x="752" y="112" width="216" height="226" rx="18" /></clipPath>
+        <clipPath id="clipT1"><rect x="1362" y="112" width="206" height="226" rx="18" /></clipPath>
+
+        <clipPath id="clipC2"><rect x="112" y="572" width="146" height="196" rx="16" /></clipPath>
+        <clipPath id="clipG2"><rect x="727" y="532" width="266" height="256" rx="18" /></clipPath>
+        <clipPath id="clipT2"><rect x="1362" y="552" width="206" height="226" rx="18" /></clipPath>
+      </defs>
+
+      <rect x="0" y="0" width="1800" height="920" fill="url(#svgGrid)" />
+
+      <!-- LINE 1 / LINE 2 프레임 -->
+      <rect x="24" y="18" width="1752" height="404" rx="18" fill="rgba(15, 23, 42, 0.34)" stroke="rgba(148, 163, 184, 0.14)" stroke-width="1.4" />
+      <rect x="42" y="30" width="166" height="26" rx="6" fill="rgba(6, 182, 212, 0.12)" stroke="rgba(6, 182, 212, 0.42)" stroke-width="1" />
+      <text x="125" y="47" fill="#22D3EE" font-size="12.5" font-weight="800" text-anchor="middle">LINE 01 · 1라인 공정</text>
+
+      <rect x="24" y="482" width="1752" height="418" rx="18" fill="rgba(15, 23, 42, 0.34)" stroke="rgba(148, 163, 184, 0.14)" stroke-width="1.4" />
+      <rect x="42" y="494" width="166" height="26" rx="6" fill="rgba(6, 182, 212, 0.12)" stroke="rgba(6, 182, 212, 0.42)" stroke-width="1" />
+      <text x="125" y="511" fill="#22D3EE" font-size="12.5" font-weight="800" text-anchor="middle">LINE 02 · 2라인 공정</text>
+
+      <!-- ====================================================================
+           배관 레이어 (정확한 물리 노즐 연결 · 교차 없음)
+           ==================================================================== -->
+      <g id="pipesLayer">
+        <!-- [A] 정제수 보충 라인 (Sky Blue #38BDF8) -->
+        <path id="pipe-WG1-out" class="pipe-outer" d="M 860 36 L 860 110" />
+        <path id="pipe-WG1-in" class="pipe-inner" d="M 860 36 L 860 110" />
+        <path id="pipe-WG1-flow" class="pipe-flow lit-sky" d="M 860 36 L 860 110" />
+        <polygon points="851,58 869,58 860,70" fill="#0F172A" stroke="#38BDF8" stroke-width="1.5" />
+        <polygon points="851,82 869,82 860,70" fill="#0F172A" stroke="#38BDF8" stroke-width="1.5" />
+        <rect x="802" y="14" width="116" height="23" rx="5" fill="rgba(14, 116, 144, 0.38)" stroke="rgba(56, 189, 248, 0.55)" stroke-width="1" />
+        <text x="860" y="30" fill="#7DD3FC" font-size="11" font-weight="800" text-anchor="middle">💧 정제수 보충</text>
+
+        <path id="pipe-WG2-out" class="pipe-outer" d="M 860 456 L 860 530" />
+        <path id="pipe-WG2-in" class="pipe-inner" d="M 860 456 L 860 530" />
+        <path id="pipe-WG2-flow" class="pipe-flow lit-sky" d="M 860 456 L 860 530" />
+        <polygon points="851,480 869,480 860,492" fill="#0F172A" stroke="#38BDF8" stroke-width="1.5" />
+        <polygon points="851,504 869,504 860,492" fill="#0F172A" stroke="#38BDF8" stroke-width="1.5" />
+        <rect x="802" y="434" width="116" height="23" rx="5" fill="rgba(14, 116, 144, 0.38)" stroke="rgba(56, 189, 248, 0.55)" stroke-width="1" />
+        <text x="860" y="450" fill="#7DD3FC" font-size="11" font-weight="800" text-anchor="middle">💧 정제수 보충</text>
+
+        <!-- [B] 1라인 카본 순환 (P-C1, Violet #A855F7): G1 중하부 -> P-C1 -> C1 하부 -> C1 상부 -> G1 상부 -->
+        <path id="pipe-PC1-sup-out" class="pipe-outer" d="M 750 265 L 350 265 L 350 370 L 185 370 L 185 330" />
+        <path id="pipe-PC1-sup-in" class="pipe-inner" d="M 750 265 L 350 265 L 350 370 L 185 370 L 185 330" />
+        <path id="pipe-PC1-sup-flow" class="pipe-flow lit-violet" d="M 750 265 L 350 265 L 350 370 L 185 370 L 185 330" />
+
+        <path id="pipe-PC1-ret-out" class="pipe-outer" d="M 185 130 L 185 78 L 795 78 L 795 110" />
+        <path id="pipe-PC1-ret-in" class="pipe-inner" d="M 185 130 L 185 78 L 795 78 L 795 110" />
+        <path id="pipe-PC1-ret-flow" class="pipe-flow lit-violet" d="M 185 130 L 185 78 L 795 78 L 795 110" />
+        <polygon id="chv-PC1-1" class="flow-chevron" points="595,265 610,257 610,273" fill="#C084FC" />
+        <polygon id="chv-PC1-2" class="flow-chevron" points="500,78 485,70 485,86" fill="#C084FC" />
+
+        <!-- [C] 1라인 추출 순환 (P-T1, Amber #F59E0B): G1 최하부 -> P-T1 -> T1 하부 -> T1 상부 -> G1 상부 -->
+        <path id="pipe-PT1-sup-out" class="pipe-outer" d="M 860 340 L 860 382 L 1465 382 L 1465 340" />
+        <path id="pipe-PT1-sup-in" class="pipe-inner" d="M 860 340 L 860 382 L 1465 382 L 1465 340" />
+        <path id="pipe-PT1-sup-flow" class="pipe-flow lit-amber" d="M 860 340 L 860 382 L 1465 382 L 1465 340" />
+
+        <path id="pipe-PT1-ret-out" class="pipe-outer" d="M 1465 110 L 1465 78 L 925 78 L 925 110" />
+        <path id="pipe-PT1-ret-in" class="pipe-inner" d="M 1465 110 L 1465 78 L 925 78 L 925 110" />
+        <path id="pipe-PT1-ret-flow" class="pipe-flow lit-amber" d="M 1465 110 L 1465 78 L 925 78 L 925 110" />
+        <polygon id="chv-PT1-1" class="flow-chevron" points="1315,382 1300,374 1300,390" fill="#FBBF24" />
+        <polygon id="chv-PT1-2" class="flow-chevron" points="1185,78 1200,70 1200,86" fill="#FBBF24" />
+
+        <!-- [D] 2라인 카본 순환 (P-C2, Violet #A855F7): G2 중하부 -> P-C2 -> C2 하부 -> C2 상부 -> G2 상부 -->
+        <path id="pipe-PC2-sup-out" class="pipe-outer" d="M 725 710 L 350 710 L 350 812 L 185 812 L 185 770" />
+        <path id="pipe-PC2-sup-in" class="pipe-inner" d="M 725 710 L 350 710 L 350 812 L 185 812 L 185 770" />
+        <path id="pipe-PC2-sup-flow" class="pipe-flow lit-violet" d="M 725 710 L 350 710 L 350 812 L 185 812 L 185 770" />
+
+        <path id="pipe-PC2-ret-out" class="pipe-outer" d="M 185 570 L 185 516 L 775 516 L 775 530" />
+        <path id="pipe-PC2-ret-in" class="pipe-inner" d="M 185 570 L 185 516 L 775 516 L 775 530" />
+        <path id="pipe-PC2-ret-flow" class="pipe-flow lit-violet" d="M 185 570 L 185 516 L 775 516 L 775 530" />
+        <polygon id="chv-PC2-1" class="flow-chevron" points="595,710 610,702 610,718" fill="#C084FC" />
+        <polygon id="chv-PC2-2" class="flow-chevron" points="500,516 485,508 485,524" fill="#C084FC" />
+
+        <!-- [E] 2라인 추출 순환 (P-T2, Amber #F59E0B): G2 최하부 -> P-T2 -> T2 하부 -> T2 상부 -> G2 상부 -->
+        <path id="pipe-PT2-sup-out" class="pipe-outer" d="M 860 790 L 860 832 L 1465 832 L 1465 780" />
+        <path id="pipe-PT2-sup-in" class="pipe-inner" d="M 860 790 L 860 832 L 1465 832 L 1465 780" />
+        <path id="pipe-PT2-sup-flow" class="pipe-flow lit-amber" d="M 860 790 L 860 832 L 1465 832 L 1465 780" />
+
+        <path id="pipe-PT2-ret-out" class="pipe-outer" d="M 1465 550 L 1465 516 L 945 516 L 945 530" />
+        <path id="pipe-PT2-ret-in" class="pipe-inner" d="M 1465 550 L 1465 516 L 945 516 L 945 530" />
+        <path id="pipe-PT2-ret-flow" class="pipe-flow lit-amber" d="M 1465 550 L 1465 516 L 945 516 L 945 530" />
+        <polygon id="chv-PT2-1" class="flow-chevron" points="1315,832 1300,824 1300,840" fill="#FBBF24" />
+        <polygon id="chv-PT2-2" class="flow-chevron" points="1185,516 1200,508 1200,524" fill="#FBBF24" />
+
+        <!-- [F] G1 <-> G2 독립 이송 루프 (P-G12, P-G21, Cyan #06B6D4) -->
+        <path id="pipe-PG12-out" class="pipe-outer" d="M 750 305 L 678 305 L 678 494 L 818 494 L 818 530" />
+        <path id="pipe-PG12-in" class="pipe-inner" d="M 750 305 L 678 305 L 678 494 L 818 494 L 818 530" />
+        <path id="pipe-PG12-flow" class="pipe-flow lit-cyan" d="M 750 305 L 678 305 L 678 494 L 818 494 L 818 530" />
+        <polygon id="chv-PG12" class="flow-chevron" points="678,376 670,361 686,361" fill="#22D3EE" />
+
+        <path id="pipe-PG21-out" class="pipe-outer" d="M 995 710 L 1042 710 L 1042 56 L 902 56 L 902 110" />
+        <path id="pipe-PG21-in" class="pipe-inner" d="M 995 710 L 1042 710 L 1042 56 L 902 56 L 902 110" />
+        <path id="pipe-PG21-flow" class="pipe-flow lit-cyan" d="M 995 710 L 1042 710 L 1042 56 L 902 56 L 902 110" />
+        <polygon id="chv-PG21" class="flow-chevron" points="1042,235 1034,250 1050,250" fill="#22D3EE" />
+      </g>
+
+      <!-- ====================================================================
+           6개 탱크 레이어 (C1 - G1 - T1 / C2 - G2 - T2)
+           ==================================================================== -->
+      <g id="tanksLayer">
+        <!-- C1 -->
+        <g id="tank-C1">
+          <rect id="c1-frame" x="110" y="130" width="150" height="200" rx="18" fill="#090F1D" stroke="#475569" stroke-width="2.6" />
+          <g clip-path="url(#clipC1)">
+            <rect x="112" y="164" width="146" height="164" fill="url(#carbonBed)" />
+            <g id="c1-bubbles" class="carbon-bubbles">
+              <circle class="cb-1" cx="145" cy="315" r="3.6" fill="#C084FC" />
+              <circle class="cb-2" cx="185" cy="322" r="4.2" fill="#E879F9" />
+              <circle class="cb-3" cx="225" cy="316" r="3.6" fill="#C084FC" />
+            </g>
+          </g>
+          <text x="185" y="118" fill="#F8FAFC" font-size="14" font-weight="800" text-anchor="middle">C1 · 활성탄 탱크</text>
+          <rect x="128" y="210" width="114" height="46" rx="8" fill="rgba(7, 11, 18, 0.9)" stroke="rgba(148, 163, 184, 0.3)" stroke-width="1" />
+          <text id="c1-status" x="185" y="230" fill="#94A3B8" font-size="12.5" font-weight="800" text-anchor="middle">대기</text>
+          <text x="185" y="247" fill="#64748B" font-size="11" font-weight="700" text-anchor="middle" class="tabular">300 L</text>
+          <text x="200" y="124" fill="#94A3B8" font-size="9.5" font-weight="700">상부</text>
+          <text x="200" y="346" fill="#94A3B8" font-size="9.5" font-weight="700">하부</text>
+        </g>
+
+        <!-- G1 -->
+        <g id="tank-G1">
+          <rect x="750" y="110" width="220" height="230" rx="20" fill="#090F1D" stroke="#06B6D4" stroke-opacity="0.6" stroke-width="2.8" />
+          <g clip-path="url(#clipG1)">
+            <rect id="g1-liquid" x="752" y="112" width="216" height="226" fill="url(#gceGrad)" />
+            <path id="g1-wave" class="wave-path" d="M 740 112 Q 764 106 788 112 T 836 112 T 884 112 T 932 112 T 980 112 T 1028 112 L 1028 124 L 740 124 Z" fill="#67E8F9" fill-opacity="0.65" />
+          </g>
+          <text x="758" y="101" fill="#F8FAFC" font-size="14" font-weight="800" text-anchor="start">G1 · GCE 탱크 1</text>
+          <rect x="782" y="190" width="156" height="70" rx="10" fill="rgba(7, 11, 18, 0.9)" stroke="rgba(6, 182, 212, 0.48)" stroke-width="1.2" />
+          <text id="g1-vol" x="860" y="220" fill="#22D3EE" font-size="21" font-weight="800" text-anchor="middle" class="tabular">1,000 L</text>
+          <text id="g1-pct" x="860" y="242" fill="#CBD5E1" font-size="11.5" font-weight="700" text-anchor="middle" class="tabular">100% / 1,000 L</text>
+          <g id="water-badge-G1" class="water-pulse-badge" transform="translate(866, 118)">
+            <rect x="0" y="0" width="96" height="24" rx="5" fill="rgba(14, 116, 144, 0.95)" stroke="#38BDF8" stroke-width="1.2" />
+            <text id="water-txt-G1" x="48" y="16" fill="#FFFFFF" font-size="10.5" font-weight="800" text-anchor="middle">💧 +0 L 보충</text>
+          </g>
+          <text x="742" y="258" fill="#94A3B8" font-size="9.5" font-weight="700" text-anchor="end">중하부</text>
+          <text x="874" y="356" fill="#94A3B8" font-size="9.5" font-weight="700">최하부</text>
+        </g>
+
+        <!-- T1 -->
+        <g id="tank-T1">
+          <polygon id="t1-chute" class="discharge-chute" points="1438,340 1492,340 1482,364 1448,364" fill="#0F172A" stroke="#475569" stroke-width="2" />
+          <rect id="t1-frame" x="1360" y="110" width="210" height="230" rx="20" fill="#090F1D" stroke="#475569" stroke-width="2.6" />
+          <g clip-path="url(#clipT1)">
+            <rect id="t1-beans" x="1362" y="338" width="206" height="0" fill="url(#beanBed)" />
+            <rect id="t1-liquid" x="1362" y="338" width="206" height="0" fill="url(#extractGrad)" />
+            <line id="t1-liquid-top" x1="1362" y1="338" x2="1568" y2="338" stroke="#FBBF24" stroke-width="2.4" stroke-opacity="0" />
+          </g>
+          <text x="1465" y="100" fill="#F8FAFC" font-size="14" font-weight="800" text-anchor="middle">T1 · 추출 탱크 1 (1,000L)</text>
+          <rect x="1390" y="132" width="150" height="52" rx="8" fill="rgba(7, 11, 18, 0.9)" stroke="rgba(245, 158, 11, 0.42)" stroke-width="1.1" />
+          <text id="t1-vol" x="1465" y="155" fill="#FBBF24" font-size="16.5" font-weight="800" text-anchor="middle" class="tabular">0 / 1,000 L</text>
+          <text id="t1-pct" x="1465" y="174" fill="#94A3B8" font-size="11" font-weight="700" text-anchor="middle" class="tabular">GCE 수위 0%</text>
+
+          <!-- 우측 글래스 HUD -->
+          <g transform="translate(1582, 114)">
+            <rect x="0" y="0" width="178" height="176" rx="12" fill="rgba(11, 17, 32, 0.88)" stroke="rgba(148, 163, 184, 0.24)" stroke-width="1.2" />
+            <text x="14" y="23" fill="#94A3B8" font-size="10.5" font-weight="700">T1 추출 상태</text>
+            <rect id="t1-status-bg" x="14" y="31" width="150" height="26" rx="6" fill="rgba(100, 116, 139, 0.18)" stroke="rgba(148, 163, 184, 0.35)" stroke-width="1" />
+            <text id="t1-status-txt" x="89" y="48" fill="#CBD5E1" font-size="12" font-weight="800" text-anchor="middle">대기</text>
+
+            <text x="14" y="80" fill="#94A3B8" font-size="10.5" font-weight="700">생두 투입량</text>
+            <text id="t1-bean-kg" x="14" y="102" fill="#BEF264" font-size="17" font-weight="800" class="tabular">0 kg</text>
+
+            <line x1="14" y1="116" x2="164" y2="116" stroke="rgba(148, 163, 184, 0.16)" stroke-width="1" />
+            <text x="14" y="135" fill="#94A3B8" font-size="10.5" font-weight="700">배출 시 예상 차감</text>
+            <text id="t1-est-loss" x="14" y="159" fill="#FB7185" font-size="16.5" font-weight="800" class="tabular">-0.0 L</text>
+          </g>
+
+          <!-- 배출 완료 자동 차감 알림 배지 (6초) -->
+          <g id="t1-discharge-alert" class="discharge-alert" transform="translate(1488, 304)">
+            <rect x="0" y="0" width="272" height="46" rx="9" fill="rgba(136, 19, 55, 0.95)" stroke="#FB7185" stroke-width="1.6" />
+            <text id="t1-discharge-line1" x="136" y="20" fill="#FFFFFF" font-size="11.5" font-weight="800" text-anchor="middle">생두 배출 완료!</text>
+            <text id="t1-discharge-line2" x="136" y="37" fill="#FECDD3" font-size="11.5" font-weight="800" text-anchor="middle" class="tabular">GCE -0.0 L 자동 차감</text>
+          </g>
+        </g>
+
+        <!-- C2 -->
+        <g id="tank-C2">
+          <rect id="c2-frame" x="110" y="570" width="150" height="200" rx="18" fill="#090F1D" stroke="#475569" stroke-width="2.6" />
+          <g clip-path="url(#clipC2)">
+            <rect x="112" y="604" width="146" height="164" fill="url(#carbonBed)" />
+            <g id="c2-bubbles" class="carbon-bubbles">
+              <circle class="cb-1" cx="145" cy="755" r="3.6" fill="#C084FC" />
+              <circle class="cb-2" cx="185" cy="762" r="4.2" fill="#E879F9" />
+              <circle class="cb-3" cx="225" cy="756" r="3.6" fill="#C084FC" />
+            </g>
+          </g>
+          <text x="185" y="558" fill="#F8FAFC" font-size="14" font-weight="800" text-anchor="middle">C2 · 활성탄 탱크</text>
+          <rect x="128" y="650" width="114" height="46" rx="8" fill="rgba(7, 11, 18, 0.9)" stroke="rgba(148, 163, 184, 0.3)" stroke-width="1" />
+          <text id="c2-status" x="185" y="670" fill="#94A3B8" font-size="12.5" font-weight="800" text-anchor="middle">대기</text>
+          <text x="185" y="687" fill="#64748B" font-size="11" font-weight="700" text-anchor="middle" class="tabular">300 L</text>
+          <text x="200" y="564" fill="#94A3B8" font-size="9.5" font-weight="700">상부</text>
+          <text x="200" y="786" fill="#94A3B8" font-size="9.5" font-weight="700">하부</text>
+        </g>
+
+        <!-- G2 -->
+        <g id="tank-G2">
+          <rect x="725" y="530" width="270" height="260" rx="20" fill="#090F1D" stroke="#06B6D4" stroke-opacity="0.6" stroke-width="2.8" />
+          <g clip-path="url(#clipG2)">
+            <rect id="g2-liquid" x="727" y="532" width="266" height="256" fill="url(#gceGrad)" />
+            <path id="g2-wave" class="wave-path" d="M 715 532 Q 739 526 763 532 T 811 532 T 859 532 T 907 532 T 955 532 T 1003 532 T 1051 532 L 1051 544 L 715 544 Z" fill="#67E8F9" fill-opacity="0.65" />
+          </g>
+          <text x="734" y="521" fill="#F8FAFC" font-size="14" font-weight="800" text-anchor="start">G2 · GCE 탱크 2 (2,000L)</text>
+          <rect x="774" y="624" width="172" height="72" rx="10" fill="rgba(7, 11, 18, 0.9)" stroke="rgba(6, 182, 212, 0.48)" stroke-width="1.2" />
+          <text id="g2-vol" x="860" y="654" fill="#22D3EE" font-size="22" font-weight="800" text-anchor="middle" class="tabular">2,000 L</text>
+          <text id="g2-pct" x="860" y="677" fill="#CBD5E1" font-size="11.5" font-weight="700" text-anchor="middle" class="tabular">100% / 2,000 L</text>
+          <g id="water-badge-G2" class="water-pulse-badge" transform="translate(890, 538)">
+            <rect x="0" y="0" width="96" height="24" rx="5" fill="rgba(14, 116, 144, 0.95)" stroke="#38BDF8" stroke-width="1.2" />
+            <text id="water-txt-G2" x="48" y="16" fill="#FFFFFF" font-size="10.5" font-weight="800" text-anchor="middle">💧 +0 L 보충</text>
+          </g>
+          <text x="717" y="703" fill="#94A3B8" font-size="9.5" font-weight="700" text-anchor="end">중하부</text>
+          <text x="1003" y="703" fill="#94A3B8" font-size="9.5" font-weight="700" text-anchor="start">중하부</text>
+          <text x="874" y="806" fill="#94A3B8" font-size="9.5" font-weight="700">최하부</text>
+        </g>
+
+        <!-- T2 -->
+        <g id="tank-T2">
+          <polygon id="t2-chute" class="discharge-chute" points="1438,780 1492,780 1482,804 1448,804" fill="#0F172A" stroke="#475569" stroke-width="2" />
+          <rect id="t2-frame" x="1360" y="550" width="210" height="230" rx="20" fill="#090F1D" stroke="#475569" stroke-width="2.6" />
+          <g clip-path="url(#clipT2)">
+            <rect id="t2-beans" x="1362" y="778" width="206" height="0" fill="url(#beanBed)" />
+            <rect id="t2-liquid" x="1362" y="778" width="206" height="0" fill="url(#extractGrad)" />
+            <line id="t2-liquid-top" x1="1362" y1="778" x2="1568" y2="778" stroke="#FBBF24" stroke-width="2.4" stroke-opacity="0" />
+          </g>
+          <text x="1465" y="540" fill="#F8FAFC" font-size="14" font-weight="800" text-anchor="middle">T2 · 추출 탱크 2 (1,000L)</text>
+          <rect x="1390" y="572" width="150" height="52" rx="8" fill="rgba(7, 11, 18, 0.9)" stroke="rgba(245, 158, 11, 0.42)" stroke-width="1.1" />
+          <text id="t2-vol" x="1465" y="595" fill="#FBBF24" font-size="16.5" font-weight="800" text-anchor="middle" class="tabular">0 / 1,000 L</text>
+          <text id="t2-pct" x="1465" y="614" fill="#94A3B8" font-size="11" font-weight="700" text-anchor="middle" class="tabular">GCE 수위 0%</text>
+
+          <g transform="translate(1582, 554)">
+            <rect x="0" y="0" width="178" height="176" rx="12" fill="rgba(11, 17, 32, 0.88)" stroke="rgba(148, 163, 184, 0.24)" stroke-width="1.2" />
+            <text x="14" y="23" fill="#94A3B8" font-size="10.5" font-weight="700">T2 추출 상태</text>
+            <rect id="t2-status-bg" x="14" y="31" width="150" height="26" rx="6" fill="rgba(100, 116, 139, 0.18)" stroke="rgba(148, 163, 184, 0.35)" stroke-width="1" />
+            <text id="t2-status-txt" x="89" y="48" fill="#CBD5E1" font-size="12" font-weight="800" text-anchor="middle">대기</text>
+
+            <text x="14" y="80" fill="#94A3B8" font-size="10.5" font-weight="700">생두 투입량</text>
+            <text id="t2-bean-kg" x="14" y="102" fill="#BEF264" font-size="17" font-weight="800" class="tabular">0 kg</text>
+
+            <line x1="14" y1="116" x2="164" y2="116" stroke="rgba(148, 163, 184, 0.16)" stroke-width="1" />
+            <text x="14" y="135" fill="#94A3B8" font-size="10.5" font-weight="700">배출 시 예상 차감</text>
+            <text id="t2-est-loss" x="14" y="159" fill="#FB7185" font-size="16.5" font-weight="800" class="tabular">-0.0 L</text>
+          </g>
+
+          <g id="t2-discharge-alert" class="discharge-alert" transform="translate(1488, 744)">
+            <rect x="0" y="0" width="272" height="46" rx="9" fill="rgba(136, 19, 55, 0.95)" stroke="#FB7185" stroke-width="1.6" />
+            <text id="t2-discharge-line1" x="136" y="20" fill="#FFFFFF" font-size="11.5" font-weight="800" text-anchor="middle">생두 배출 완료!</text>
+            <text id="t2-discharge-line2" x="136" y="37" fill="#FECDD3" font-size="11.5" font-weight="800" text-anchor="middle" class="tabular">GCE -0.0 L 자동 차감</text>
+          </g>
+        </g>
+      </g>
+
+      <!-- ====================================================================
+           6대 전용 펌프 레이어: P-C1, P-T1, P-C2, P-T2, P-G12, P-G21
+           ==================================================================== -->
+      <g id="pumpsLayer">
+        <!-- P-C1 -->
+        <g id="pump-PC1" class="pump-node" transform="translate(495, 265)">
+          <circle class="pump-glow-ring" cx="0" cy="0" r="29" fill="none" stroke="#A855F7" stroke-width="3.5" />
+          <circle class="pump-shell" cx="0" cy="0" r="27" fill="#0F172A" stroke="#475569" stroke-width="2.6" />
+          <g class="pump-rotor">
+            <line x1="-15" y1="0" x2="15" y2="0" stroke="#64748B" stroke-width="3.2" stroke-linecap="round" />
+            <line x1="0" y1="-15" x2="0" y2="15" stroke="#64748B" stroke-width="3.2" stroke-linecap="round" />
+            <line x1="-10" y1="-10" x2="10" y2="10" stroke="#64748B" stroke-width="2.2" stroke-linecap="round" />
+            <line x1="-10" y1="10" x2="10" y2="-10" stroke="#64748B" stroke-width="2.2" stroke-linecap="round" />
+            <circle cx="0" cy="0" r="4.5" fill="#F8FAFC" />
+          </g>
+          <rect class="pump-pill-bg" x="-68" y="-68" width="136" height="34" rx="7" fill="rgba(7, 11, 18, 0.94)" stroke="#334155" stroke-width="1.2" />
+          <text x="0" y="-53" fill="#F8FAFC" font-size="11.5" font-weight="800" text-anchor="middle">P-C1 · 카본 순환</text>
+          <text class="pump-state-txt tabular" x="0" y="-39" fill="#64748B" font-size="10.5" font-weight="800" text-anchor="middle">OFF</text>
+        </g>
+
+        <!-- P-T1 -->
+        <g id="pump-PT1" class="pump-node" transform="translate(1175, 382)">
+          <circle class="pump-glow-ring" cx="0" cy="0" r="29" fill="none" stroke="#F59E0B" stroke-width="3.5" />
+          <circle class="pump-shell" cx="0" cy="0" r="27" fill="#0F172A" stroke="#475569" stroke-width="2.6" />
+          <g class="pump-rotor">
+            <line x1="-15" y1="0" x2="15" y2="0" stroke="#64748B" stroke-width="3.2" stroke-linecap="round" />
+            <line x1="0" y1="-15" x2="0" y2="15" stroke="#64748B" stroke-width="3.2" stroke-linecap="round" />
+            <line x1="-10" y1="-10" x2="10" y2="10" stroke="#64748B" stroke-width="2.2" stroke-linecap="round" />
+            <line x1="-10" y1="10" x2="10" y2="-10" stroke="#64748B" stroke-width="2.2" stroke-linecap="round" />
+            <circle cx="0" cy="0" r="4.5" fill="#F8FAFC" />
+          </g>
+          <rect class="pump-pill-bg" x="-68" y="-68" width="136" height="34" rx="7" fill="rgba(7, 11, 18, 0.94)" stroke="#334155" stroke-width="1.2" />
+          <text x="0" y="-53" fill="#F8FAFC" font-size="11.5" font-weight="800" text-anchor="middle">P-T1 · 추출 순환</text>
+          <text class="pump-state-txt tabular" x="0" y="-39" fill="#64748B" font-size="10.5" font-weight="800" text-anchor="middle">OFF</text>
+        </g>
+
+        <!-- P-C2 -->
+        <g id="pump-PC2" class="pump-node" transform="translate(495, 710)">
+          <circle class="pump-glow-ring" cx="0" cy="0" r="29" fill="none" stroke="#A855F7" stroke-width="3.5" />
+          <circle class="pump-shell" cx="0" cy="0" r="27" fill="#0F172A" stroke="#475569" stroke-width="2.6" />
+          <g class="pump-rotor">
+            <line x1="-15" y1="0" x2="15" y2="0" stroke="#64748B" stroke-width="3.2" stroke-linecap="round" />
+            <line x1="0" y1="-15" x2="0" y2="15" stroke="#64748B" stroke-width="3.2" stroke-linecap="round" />
+            <line x1="-10" y1="-10" x2="10" y2="10" stroke="#64748B" stroke-width="2.2" stroke-linecap="round" />
+            <line x1="-10" y1="10" x2="10" y2="-10" stroke="#64748B" stroke-width="2.2" stroke-linecap="round" />
+            <circle cx="0" cy="0" r="4.5" fill="#F8FAFC" />
+          </g>
+          <rect class="pump-pill-bg" x="-68" y="-68" width="136" height="34" rx="7" fill="rgba(7, 11, 18, 0.94)" stroke="#334155" stroke-width="1.2" />
+          <text x="0" y="-53" fill="#F8FAFC" font-size="11.5" font-weight="800" text-anchor="middle">P-C2 · 카본 순환</text>
+          <text class="pump-state-txt tabular" x="0" y="-39" fill="#64748B" font-size="10.5" font-weight="800" text-anchor="middle">OFF</text>
+        </g>
+
+        <!-- P-T2 -->
+        <g id="pump-PT2" class="pump-node" transform="translate(1175, 832)">
+          <circle class="pump-glow-ring" cx="0" cy="0" r="29" fill="none" stroke="#F59E0B" stroke-width="3.5" />
+          <circle class="pump-shell" cx="0" cy="0" r="27" fill="#0F172A" stroke="#475569" stroke-width="2.6" />
+          <g class="pump-rotor">
+            <line x1="-15" y1="0" x2="15" y2="0" stroke="#64748B" stroke-width="3.2" stroke-linecap="round" />
+            <line x1="0" y1="-15" x2="0" y2="15" stroke="#64748B" stroke-width="3.2" stroke-linecap="round" />
+            <line x1="-10" y1="-10" x2="10" y2="10" stroke="#64748B" stroke-width="2.2" stroke-linecap="round" />
+            <line x1="-10" y1="10" x2="10" y2="-10" stroke="#64748B" stroke-width="2.2" stroke-linecap="round" />
+            <circle cx="0" cy="0" r="4.5" fill="#F8FAFC" />
+          </g>
+          <rect class="pump-pill-bg" x="-68" y="-68" width="136" height="34" rx="7" fill="rgba(7, 11, 18, 0.94)" stroke="#334155" stroke-width="1.2" />
+          <text x="0" y="-53" fill="#F8FAFC" font-size="11.5" font-weight="800" text-anchor="middle">P-T2 · 추출 순환</text>
+          <text class="pump-state-txt tabular" x="0" y="-39" fill="#64748B" font-size="10.5" font-weight="800" text-anchor="middle">OFF</text>
+        </g>
+
+        <!-- P-G12 -->
+        <g id="pump-PG12" class="pump-node" transform="translate(678, 452)">
+          <circle class="pump-glow-ring" cx="0" cy="0" r="27" fill="none" stroke="#06B6D4" stroke-width="3.5" />
+          <circle class="pump-shell" cx="0" cy="0" r="25" fill="#0F172A" stroke="#475569" stroke-width="2.6" />
+          <g class="pump-rotor">
+            <line x1="-13" y1="0" x2="13" y2="0" stroke="#64748B" stroke-width="3" stroke-linecap="round" />
+            <line x1="0" y1="-13" x2="0" y2="13" stroke="#64748B" stroke-width="3" stroke-linecap="round" />
+            <circle cx="0" cy="0" r="4" fill="#F8FAFC" />
+          </g>
+          <rect class="pump-pill-bg" x="-166" y="-17" width="130" height="34" rx="7" fill="rgba(7, 11, 18, 0.94)" stroke="#334155" stroke-width="1.2" />
+          <text x="-101" y="-2" fill="#F8FAFC" font-size="11.2" font-weight="800" text-anchor="middle">P-G12 · G1→G2</text>
+          <text class="pump-state-txt tabular" x="-101" y="12" fill="#64748B" font-size="10.2" font-weight="800" text-anchor="middle">OFF</text>
+        </g>
+
+        <!-- P-G21 -->
+        <g id="pump-PG21" class="pump-node" transform="translate(1042, 452)">
+          <circle class="pump-glow-ring" cx="0" cy="0" r="27" fill="none" stroke="#06B6D4" stroke-width="3.5" />
+          <circle class="pump-shell" cx="0" cy="0" r="25" fill="#0F172A" stroke="#475569" stroke-width="2.6" />
+          <g class="pump-rotor">
+            <line x1="-13" y1="0" x2="13" y2="0" stroke="#64748B" stroke-width="3" stroke-linecap="round" />
+            <line x1="0" y1="-13" x2="0" y2="13" stroke="#64748B" stroke-width="3" stroke-linecap="round" />
+            <circle cx="0" cy="0" r="4" fill="#F8FAFC" />
+          </g>
+          <rect class="pump-pill-bg" x="36" y="-17" width="130" height="34" rx="7" fill="rgba(7, 11, 18, 0.94)" stroke="#334155" stroke-width="1.2" />
+          <text x="101" y="-2" fill="#F8FAFC" font-size="11.2" font-weight="800" text-anchor="middle">P-G21 · G2→G1</text>
+          <text class="pump-state-txt tabular" x="101" y="12" fill="#64748B" font-size="10.2" font-weight="800" text-anchor="middle">OFF</text>
+        </g>
+      </g>
+    </svg>
+  </main>
+
+  <!-- ========================================================================
+       3. 하단 슬림 상태 티커 바
+       ======================================================================== -->
+  <footer class="bottom-ticker">
+    <div class="legend-group">
+      <span class="legend-item"><span class="legend-dot" style="background:#A855F7; box-shadow:0 0 8px #A855F7;"></span>카본 순환</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#F59E0B; box-shadow:0 0 8px #F59E0B;"></span>추출 순환</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#06B6D4; box-shadow:0 0 8px #06B6D4;"></span>G1↔G2 이송</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#38BDF8; box-shadow:0 0 8px #38BDF8;"></span>정제수 보충</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#FB7185; box-shadow:0 0 8px #FB7185;"></span>생두 배출 차감</span>
+    </div>
+
+    <div id="tickerLogs" class="ticker-logs tabular">
+      <span class="ticker-entry">최근 운전 기록 대기 중...</span>
+    </div>
+  </footer>
+
+  <!-- ========================================================================
+       4. 원격 동기화 설정 모달 (로컬 / Firebase RTDB REST API)
+       ======================================================================== -->
+  <div id="syncModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span class="modal-title">⚙️ 원격 동기화 설정 (GitHub Pages · 다중 기기)</span>
+        <button type="button" id="btnCloseSyncModal" class="hud-btn" style="height:28px; padding:0 9px;">✕</button>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">동기화 모드 선택</label>
+        <div class="mode-switch">
+          <button type="button" id="btnModeLocal" class="mode-btn active">로컬 모드 (같은 PC/오프라인)</button>
+          <button type="button" id="btnModeFirebase" class="mode-btn">클라우드 모드 (Firebase RTDB)</button>
+        </div>
+      </div>
+
+      <div id="cloudFields" class="cloud-fields hidden">
+        <div class="form-group">
+          <label class="form-label" for="inputDbUrl">Firebase Realtime Database URL</label>
+          <input id="inputDbUrl" type="url" class="form-input" placeholder="https://your-project-default-rtdb.asia-southeast1.firebasedatabase.app" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="inputRoomId">현장 룸 ID (Room ID)</label>
+          <input id="inputRoomId" type="text" class="form-input" placeholder="decaf-plant-1" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="inputAuthToken">Auth 토큰 / 시크릿 (선택사항)</label>
+          <input id="inputAuthToken" type="password" class="form-input" placeholder="공개 테스트 규칙 사용 시 비워두세요" />
+        </div>
+        <div style="display:flex; justify-content:flex-end;">
+          <button type="button" id="btnTestConn" class="hud-btn hud-btn-csv" style="height:32px;">연결 테스트</button>
+        </div>
+        <div id="testResultBox" class="test-result"></div>
+      </div>
+
+      <div class="modal-footer">
+        <span style="font-size:0.72rem; color:var(--text-muted);">외부 SDK 없이 REST API로 직접 통신합니다.</span>
+        <div style="display:flex; gap:8px;">
+          <button type="button" id="btnCancelSync" class="hud-btn">취소</button>
+          <button type="button" id="btnSaveSync" class="hud-btn hud-btn-csv">설정 저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastBox" class="toast-box"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ========================================================================
+         1. V6 공유 동기화 상수 & 기본 스키마 (control.html과 100% 호환)
+         ======================================================================== */
+      const STATE_KEY = "DECAF_PLANT_STATE_V6";
+      const LOGS_KEY = "DECAF_PLANT_UNIFIED_LOGS_V6";
+      const SYNC_CONFIG_KEY = "DECAF_PLANT_SYNC_CONFIG_V6";
+      const CHANNEL_NAME = "decaf_plant_sync_v6";
+      const TARGET_GCE_L = 3000;
+
+      let cloudStatus = "idle"; // 'connected' | 'offline' | 'idle'
+      let cloudPollCount = 0;
+
+      function getDefaultState() {
+        return {
+          updatedAt: 0,
+          absorptionRate: 1.0,
+          g1: { level: 1000, cap: 1000 },
+          g2: { level: 2000, cap: 2000 },
+          t1: { level: 0, cap: 1000, beansKg: 0 },
+          t2: { level: 0, cap: 1000, beansKg: 0 },
+          pumps: { pc1: false, pt1: false, pc2: false, pt2: false, pg12: false, pg21: false },
+          stats: { totalWaterAdded: 0, totalBeanLoss: 0, batchesCompleted: 0 },
+          waterFlash: { g1: 0, g2: 0, g1Amount: 0, g2Amount: 0 },
+          dischargeFlash: { t1: 0, t2: 0, t1Beans: 0, t1Loss: 0, t2Beans: 0, t2Loss: 0 }
+        };
+      }
+
+      function getDefaultSyncConfig() {
+        return {
+          mode: "local",
+          dbUrl: "",
+          roomId: "decaf-plant-1",
+          authToken: ""
+        };
+      }
+
+      function readSyncConfig() {
+        const def = getDefaultSyncConfig();
+        try {
+          const raw = localStorage.getItem(SYNC_CONFIG_KEY);
+          if (!raw) return def;
+          const parsed = JSON.parse(raw);
+          return { ...def, ...(parsed || {}) };
+        } catch (err) {
+          return def;
+        }
+      }
+
+      function saveSyncConfig(cfg) {
+        try {
+          localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(cfg));
+        } catch (err) {
+          // 무시
+        }
+      }
+
+      function normalizeState(rawObj) {
+        const def = getDefaultState();
+        if (!rawObj || typeof rawObj !== "object") return def;
+        return {
+          ...def,
+          ...rawObj,
+          g1: { ...def.g1, ...(rawObj.g1 || {}) },
+          g2: { ...def.g2, ...(rawObj.g2 || {}) },
+          t1: { ...def.t1, ...(rawObj.t1 || {}) },
+          t2: { ...def.t2, ...(rawObj.t2 || {}) },
+          pumps: { ...def.pumps, ...(rawObj.pumps || {}) },
+          stats: { ...def.stats, ...(rawObj.stats || {}) },
+          waterFlash: { ...def.waterFlash, ...(rawObj.waterFlash || {}) },
+          dischargeFlash: { ...def.dischargeFlash, ...(rawObj.dischargeFlash || {}) }
+        };
+      }
+
+      function readLocalState() {
+        try {
+          const raw = localStorage.getItem(STATE_KEY);
+          if (!raw) return getDefaultState();
+          return normalizeState(JSON.parse(raw));
+        } catch (err) {
+          return getDefaultState();
+        }
+      }
+
+      function writeLocalState(st) {
+        try {
+          localStorage.setItem(STATE_KEY, JSON.stringify(st));
+        } catch (err) {
+          // 무시
+        }
+      }
+
+      function readLocalLogs() {
+        try {
+          const raw = localStorage.getItem(LOGS_KEY);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (err) {
+          return [];
+        }
+      }
+
+      function writeLocalLogs(logs) {
+        try {
+          localStorage.setItem(LOGS_KEY, JSON.stringify(logs));
+        } catch (err) {
+          // 무시
+        }
+      }
+
+      /* ========================================================================
+         2. URL 해시(#sync=<base64JSON>) 자동 설정 파싱 (GitHub Pages 호환)
+         ======================================================================== */
+      function parseHashSyncConfig() {
+        try {
+          const hash = window.location.hash || "";
+          if (!hash.startsWith("#sync=")) return;
+          const b64 = decodeURIComponent(hash.slice(6));
+          const jsonStr = decodeURIComponent(escape(atob(b64)));
+          const incoming = JSON.parse(jsonStr);
+          if (incoming && incoming.dbUrl) {
+            const cfg = {
+              mode: incoming.mode === "local" ? "local" : "firebase",
+              dbUrl: String(incoming.dbUrl || "").trim().replace(/\/+$/, ""),
+              roomId: String(incoming.roomId || "decaf-plant-1").trim() || "decaf-plant-1",
+              authToken: String(incoming.authToken || "").trim()
+            };
+            saveSyncConfig(cfg);
+            if (window.history && window.history.replaceState) {
+              window.history.replaceState(null, "", window.location.pathname + window.location.search);
+            }
+            showToast("공유 링크의 클라우드 동기화 설정이 자동 적용되었습니다.");
+          }
+        } catch (err) {
+          // 잘못된 해시 무시
+        }
+      }
+
+      /* ========================================================================
+         3. Firebase Realtime Database REST API 통신 (ZERO SDK / CDN)
+         ======================================================================== */
+      function buildFirebaseUrl(cfg, leaf) {
+        const cleanBase = String(cfg.dbUrl || "").trim().replace(/\/+$/, "");
+        const room = encodeURIComponent(String(cfg.roomId || "decaf-plant-1").trim() || "decaf-plant-1");
+        let url = `${cleanBase}/decaf_scada/${room}/${leaf}.json`;
+        if (cfg.authToken && cfg.authToken.trim()) {
+          url += `?auth=${encodeURIComponent(cfg.authToken.trim())}`;
+        }
+        return url;
+      }
+
+      async function pollCloudSync() {
+        const cfg = readSyncConfig();
+        if (cfg.mode !== "firebase" || !cfg.dbUrl) {
+          cloudStatus = "idle";
+          return;
+        }
+
+        try {
+          const res = await fetch(buildFirebaseUrl(cfg, "state"), { cache: "no-store" });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const remoteRaw = await res.json();
+          cloudStatus = "connected";
+
+          if (remoteRaw && typeof remoteRaw === "object") {
+            const remoteState = normalizeState(remoteRaw);
+            const localState = readLocalState();
+            if ((remoteState.updatedAt || 0) > (localState.updatedAt || 0)) {
+              writeLocalState(remoteState);
+              renderAll();
+            }
+          }
+
+          // 4회 폴링마다(약 4.8초) 원격 로그도 동기화하여 하단 티커 최신화
+          cloudPollCount += 1;
+          if (cloudPollCount % 4 === 1) {
+            fetchCloudLogs(cfg);
+          }
+        } catch (err) {
+          cloudStatus = "offline";
+        }
+        updateSyncBadge();
+      }
+
+      async function fetchCloudLogs(cfg) {
+        try {
+          const res = await fetch(buildFirebaseUrl(cfg, "logs"), { cache: "no-store" });
+          if (!res.ok) return null;
+          const data = await res.json();
+          if (Array.isArray(data)) {
+            writeLocalLogs(data);
+            renderBottomTicker();
+            return data;
+          } else if (data && typeof data === "object") {
+            const arr = Object.values(data).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+            writeLocalLogs(arr);
+            renderBottomTicker();
+            return arr;
+          }
+        } catch (err) {
+          // 오프라인 캐시 유지
+        }
+        return null;
+      }
+
+      /* ========================================================================
+         4. 유틸리티 & 토스트
+         ======================================================================== */
+      function formatClock(d) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        const hh = String(d.getHours()).padStart(2, "0");
+        const mm = String(d.getMinutes()).padStart(2, "0");
+        const ss = String(d.getSeconds()).padStart(2, "0");
+        return `${y}-${m}-${day} ${hh}:${mm}:${ss}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function showToast(msg) {
+        const box = document.getElementById("toastBox");
+        box.textContent = msg;
+        box.classList.add("show");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => box.classList.remove("show"), 2500);
+      }
+
+      function updateSyncBadge() {
+        const cfg = readSyncConfig();
+        const pill = document.getElementById("syncPill");
+        const txt = document.getElementById("syncText");
+
+        if (cfg.mode === "firebase" && cfg.dbUrl) {
+          if (cloudStatus === "connected") {
+            pill.className = "sync-pill cloud-ok";
+            txt.textContent = "클라우드 연결됨";
+          } else {
+            pill.className = "sync-pill cloud-off";
+            txt.textContent = "클라우드 오프라인";
+          }
+        } else {
+          pill.className = "sync-pill local-ok";
+          txt.textContent = "로컬 동기화";
+        }
+      }
+
+      /* ========================================================================
+         5. 전체 HUD & SVG 디지털 트윈 렌더링
+         ======================================================================== */
+      function renderAll() {
+        const now = Date.now();
+        document.getElementById("kstClock").textContent = formatClock(new Date(now));
+        updateSyncBadge();
+
+        const st = readLocalState();
+
+        // 상단 KPI 계산
+        const g1Lvl = Number(st.g1.level || 0);
+        const g2Lvl = Number(st.g2.level || 0);
+        const t1Lvl = Number(st.t1.level || 0);
+        const t2Lvl = Number(st.t2.level || 0);
+        const totalGce = g1Lvl + g2Lvl + t1Lvl + t2Lvl;
+        const delta = totalGce - TARGET_GCE_L;
+        const deltaStr = delta > 0 ? `+${delta.toFixed(1)}L` : `${delta.toFixed(1)}L`;
+        const deltaColor = Math.abs(delta) < 0.5 ? "#34D399" : (delta < 0 ? "#FB7185" : "#38BDF8");
+
+        document.getElementById("kpiTotalGce").innerHTML =
+          `${totalGce.toLocaleString(undefined, { maximumFractionDigits: 1 })} L <span style="color:${deltaColor}; font-size:0.72rem;">(${deltaStr})</span>`;
+
+        const gcePct = Math.max(0, Math.min(100, (totalGce / TARGET_GCE_L) * 100));
+        const gceBar = document.getElementById("kpiGceBar");
+        gceBar.style.width = `${gcePct}%`;
+        gceBar.style.background = Math.abs(delta) < 0.5
+          ? "linear-gradient(90deg, #06B6D4, #38BDF8)"
+          : (delta < 0 ? "linear-gradient(90deg, #F43F5E, #FB7185)" : "linear-gradient(90deg, #10B981, #34D399)");
+
+        const rate = Number(st.absorptionRate ?? 1.0);
+        document.getElementById("kpiRate").textContent = `${rate.toFixed(2)} L/kg`;
+        document.getElementById("kpiLoss").textContent = `-${Number(st.stats.totalBeanLoss || 0).toFixed(1)} L`;
+        document.getElementById("kpiWater").textContent = `+${Number(st.stats.totalWaterAdded || 0).toFixed(1)} L`;
+
+        const activePumpCount = Object.values(st.pumps).filter(Boolean).length;
+        document.getElementById("kpiPumps").textContent = `${activePumpCount} / 6`;
+
+        // 탱크 렌더링
+        renderGceTank("g1", st.g1, 112, 226);
+        renderGceTank("g2", st.g2, 532, 256);
+        renderExtractTank("t1", st.t1, rate, 112, 226, Boolean(st.pumps.pt1), st.dischargeFlash.t1, st.dischargeFlash.t1Beans, st.dischargeFlash.t1Loss, now);
+        renderExtractTank("t2", st.t2, rate, 552, 226, Boolean(st.pumps.pt2), st.dischargeFlash.t2, st.dischargeFlash.t2Beans, st.dischargeFlash.t2Loss, now);
+        renderCarbonTank("c1", Boolean(st.pumps.pc1));
+        renderCarbonTank("c2", Boolean(st.pumps.pc2));
+
+        // 정제수 보충 펄스 (5초)
+        renderWaterPulse("WG1", "G1", st.waterFlash.g1 || 0, st.waterFlash.g1Amount || 0, now);
+        renderWaterPulse("WG2", "G2", st.waterFlash.g2 || 0, st.waterFlash.g2Amount || 0, now);
+
+        // 6대 펌프 및 배관 애니메이션
+        renderPumpCircuit("PC1", Boolean(st.pumps.pc1), "violet", "#C084FC", ["pipe-PC1-sup", "pipe-PC1-ret"], ["chv-PC1-1", "chv-PC1-2"]);
+        renderPumpCircuit("PT1", Boolean(st.pumps.pt1), "amber", "#FBBF24", ["pipe-PT1-sup", "pipe-PT1-ret"], ["chv-PT1-1", "chv-PT1-2"]);
+        renderPumpCircuit("PC2", Boolean(st.pumps.pc2), "violet", "#C084FC", ["pipe-PC2-sup", "pipe-PC2-ret"], ["chv-PC2-1", "chv-PC2-2"]);
+        renderPumpCircuit("PT2", Boolean(st.pumps.pt2), "amber", "#FBBF24", ["pipe-PT2-sup", "pipe-PT2-ret"], ["chv-PT2-1", "chv-PT2-2"]);
+        renderPumpCircuit("PG12", Boolean(st.pumps.pg12), "cyan", "#22D3EE", ["pipe-PG12"], ["chv-PG12"]);
+        renderPumpCircuit("PG21", Boolean(st.pumps.pg21), "cyan", "#22D3EE", ["pipe-PG21"], ["chv-PG21"]);
+
+        renderBottomTicker();
+      }
+
+      function renderGceTank(prefix, tank, topY, maxH) {
+        const vol = Math.max(0, Number(tank.level || 0));
+        const cap = Number(tank.cap || 1000);
+        const ratio = Math.max(0, Math.min(1, vol / cap));
+        const h = Math.round(maxH * ratio);
+        const y = topY + maxH - h;
+
+        const liq = document.getElementById(`${prefix}-liquid`);
+        const wave = document.getElementById(`${prefix}-wave`);
+        liq.setAttribute("y", y);
+        liq.setAttribute("height", h);
+        wave.setAttribute("transform", `translate(0, ${y - topY})`);
+        wave.style.opacity = h > 4 ? "1" : "0";
+
+        document.getElementById(`${prefix}-vol`).textContent = `${Math.round(vol).toLocaleString()} L`;
+        document.getElementById(`${prefix}-pct`).textContent = `${Math.round(ratio * 100)}% / ${cap.toLocaleString()} L`;
+      }
+
+      function renderExtractTank(prefix, tank, rate, topY, maxH, isPumpOn, flashTs, flashBeans, flashLoss, now) {
+        const vol = Math.max(0, Number(tank.level || 0));
+        const cap = Number(tank.cap || 1000);
+        const ratio = Math.max(0, Math.min(1, vol / cap));
+        const h = Math.round(maxH * ratio);
+        const y = topY + maxH - h;
+
+        const liq = document.getElementById(`${prefix}-liquid`);
+        const topLine = document.getElementById(`${prefix}-liquid-top`);
+        liq.setAttribute("y", y);
+        liq.setAttribute("height", h);
+        topLine.setAttribute("y1", y);
+        topLine.setAttribute("y2", y);
+        topLine.setAttribute("stroke-opacity", h > 3 ? "0.92" : "0");
+
+        document.getElementById(`${prefix}-frame`).setAttribute("stroke", isPumpOn ? "#F59E0B" : "#475569");
+        document.getElementById(`${prefix}-vol`).textContent = `${Math.round(vol).toLocaleString()} / ${cap.toLocaleString()} L`;
+        document.getElementById(`${prefix}-pct`).textContent = `GCE 수위 ${Math.round(ratio * 100)}%`;
+
+        const beansKg = Math.max(0, Number(tank.beansKg || 0));
+        const beanH = Math.round(maxH * 0.52 * Math.min(1, beansKg / 600));
+        const beanRect = document.getElementById(`${prefix}-beans`);
+        beanRect.setAttribute("y", topY + maxH - beanH);
+        beanRect.setAttribute("height", beanH);
+
+        // 상태 판별
+        let stInfo = { text: "대기", fill: "rgba(100,116,139,0.18)", stroke: "rgba(148,163,184,0.35)", color: "#CBD5E1" };
+        if (isPumpOn) {
+          stInfo = { text: "추출 순환 중", fill: "rgba(245,158,11,0.22)", stroke: "rgba(251,191,36,0.65)", color: "#FBBF24" };
+        } else if (beansKg > 0) {
+          stInfo = { text: "생두 투입됨", fill: "rgba(132,204,22,0.18)", stroke: "rgba(163,230,53,0.5)", color: "#BEF264" };
+        }
+
+        const stBg = document.getElementById(`${prefix}-status-bg`);
+        const stTxt = document.getElementById(`${prefix}-status-txt`);
+        stBg.setAttribute("fill", stInfo.fill);
+        stBg.setAttribute("stroke", stInfo.stroke);
+        stTxt.setAttribute("fill", stInfo.color);
+        stTxt.textContent = stInfo.text;
+
+        const estLoss = beansKg * rate;
+        document.getElementById(`${prefix}-bean-kg`).textContent = `${Math.round(beansKg).toLocaleString()} kg`;
+        document.getElementById(`${prefix}-est-loss`).textContent = `-${estLoss.toFixed(1)} L`;
+
+        // 생두 배출 완료 펄스 (6초)
+        const chute = document.getElementById(`${prefix}-chute`);
+        const alertBox = document.getElementById(`${prefix}-discharge-alert`);
+        const isDischarging = flashTs > 0 && (now - flashTs) < 6000;
+        if (isDischarging) {
+          chute.classList.add("active");
+          alertBox.classList.add("show");
+          document.getElementById(`${prefix}-discharge-line1`).textContent = `생두 ${Math.round(flashBeans || 0)}kg 배출 완료!`;
+          document.getElementById(`${prefix}-discharge-line2`).textContent = `GCE -${Number(flashLoss || 0).toFixed(1)} L 자동 차감`;
+        } else {
+          chute.classList.remove("active");
+          alertBox.classList.remove("show");
+        }
+      }
+
+      function renderCarbonTank(prefix, isActive) {
+        const frame = document.getElementById(`${prefix}-frame`);
+        const txt = document.getElementById(`${prefix}-status`);
+        const bubbles = document.getElementById(`${prefix}-bubbles`);
+        if (isActive) {
+          frame.setAttribute("stroke", "#A855F7");
+          txt.textContent = "흡착 순환 중";
+          txt.setAttribute("fill", "#C084FC");
+          bubbles.classList.add("active");
+        } else {
+          frame.setAttribute("stroke", "#475569");
+          txt.textContent = "대기";
+          txt.setAttribute("fill", "#94A3B8");
+          bubbles.classList.remove("active");
+        }
+      }
+
+      function renderWaterPulse(pipeId, tankId, ts, amt, now) {
+        const active = ts > 0 && (now - ts) < 5000;
+        const pOut = document.getElementById(`pipe-${pipeId}-out`);
+        const pIn = document.getElementById(`pipe-${pipeId}-in`);
+        const pFlow = document.getElementById(`pipe-${pipeId}-flow`);
+        const badge = document.getElementById(`water-badge-${tankId}`);
+
+        if (active) {
+          pOut.classList.add("lit-sky");
+          pIn.classList.add("lit-sky");
+          pFlow.classList.add("active");
+          badge.classList.add("show");
+          document.getElementById(`water-txt-${tankId}`).textContent = `💧 +${Number(amt || 0).toFixed(0)} L 보충`;
+        } else {
+          pOut.classList.remove("lit-sky");
+          pIn.classList.remove("lit-sky");
+          pFlow.classList.remove("active");
+          badge.classList.remove("show");
+        }
+      }
+
+      function renderPumpCircuit(pumpKey, isOn, colorKey, hex, pipePrefixes, chevronIds) {
+        const node = document.getElementById(`pump-${pumpKey}`);
+        const shell = node.querySelector(".pump-shell");
+        const pillBg = node.querySelector(".pump-pill-bg");
+        const stateTxt = node.querySelector(".pump-state-txt");
+        const blades = node.querySelectorAll(".pump-rotor line");
+
+        if (isOn) {
+          node.classList.add("is-on");
+          shell.setAttribute("stroke", hex);
+          shell.setAttribute("fill", "#081226");
+          pillBg.setAttribute("stroke", hex);
+          blades.forEach((b) => b.setAttribute("stroke", hex));
+          stateTxt.textContent = "● ON 가동 중";
+          stateTxt.setAttribute("fill", hex);
+
+          pipePrefixes.forEach((p) => {
+            document.getElementById(`${p}-out`).classList.add(`lit-${colorKey}`);
+            document.getElementById(`${p}-in`).classList.add(`lit-${colorKey}`);
+            document.getElementById(`${p}-flow`).classList.add("active");
+          });
+          chevronIds.forEach((id) => document.getElementById(id).classList.add("active"));
+        } else {
+          node.classList.remove("is-on");
+          shell.setAttribute("stroke", "#475569");
+          shell.setAttribute("fill", "#0F172A");
+          pillBg.setAttribute("stroke", "#334155");
+          blades.forEach((b) => b.setAttribute("stroke", "#64748B"));
+          stateTxt.textContent = "OFF";
+          stateTxt.setAttribute("fill", "#64748B");
+
+          pipePrefixes.forEach((p) => {
+            document.getElementById(`${p}-out`).classList.remove(`lit-${colorKey}`);
+            document.getElementById(`${p}-in`).classList.remove(`lit-${colorKey}`);
+            document.getElementById(`${p}-flow`).classList.remove("active");
+          });
+          chevronIds.forEach((id) => document.getElementById(id).classList.remove("active"));
+        }
+      }
+
+      function renderBottomTicker() {
+        const logs = readLocalLogs();
+        const wrap = document.getElementById("tickerLogs");
+        if (logs.length === 0) {
+          wrap.innerHTML = `<span class="ticker-entry">최근 운전 기록 없음 (조작반에서 운전 시 자동 표시)</span>`;
+          return;
+        }
+        const recent = logs.slice(0, 2);
+        wrap.innerHTML = recent.map((item) => {
+          const tStr = item.ts ? formatClock(new Date(item.ts)).split(" ")[1] : "";
+          return `<span class="ticker-entry"><span class="ticker-time">${escapeHtml(tStr)}</span><span>[${escapeHtml(item.category || "LOG")}] ${escapeHtml(item.action || "")} · ${escapeHtml(item.detail || "")}</span></span>`;
+        }).join("");
+      }
+
+      /* ========================================================================
+         6. 통합 CSV 일지 내보내기 (UTF-8 BOM · 클라우드 최신 로그 반영)
+         ======================================================================== */
+      document.getElementById("btnExportCsv").addEventListener("click", async () => {
+        const cfg = readSyncConfig();
+        let logs = readLocalLogs();
+        if (cfg.mode === "firebase" && cfg.dbUrl) {
+          const remoteLogs = await fetchCloudLogs(cfg);
+          if (remoteLogs && remoteLogs.length > 0) {
+            logs = remoteLogs;
+          }
+        }
+
+        const headers = [
+          "시각", "구분", "출처", "동작", "상세내용",
+          "G1(L)", "G2(L)", "T1(L)", "T2(L)", "총GCE(L)", "흡수율(L/kg)"
+        ];
+
+        const rows = logs.map((r) => [
+          r.ts ? formatClock(new Date(r.ts)) : "",
+          r.category ?? "",
+          r.source ?? "",
+          r.action ?? "",
+          r.detail ?? "",
+          r.g1 ?? "",
+          r.g2 ?? "",
+          r.t1 ?? "",
+          r.t2 ?? "",
+          r.totalGce ?? "",
+          r.absorptionRate ?? ""
+        ].map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","));
+
+        const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\r\n");
+        const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+
+        const now = new Date();
+        const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}_${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}`;
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `디카페인_통합운전일지_${stamp}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast("통합 CSV 운전 일지가 다운로드되었습니다.");
+      });
+
+      /* ========================================================================
+         7. 원격 동기화 설정 모달 이벤트
+         ======================================================================== */
+      let modalMode = "local";
+
+      function openSyncModal() {
+        const cfg = readSyncConfig();
+        modalMode = cfg.mode === "firebase" ? "firebase" : "local";
+        document.getElementById("inputDbUrl").value = cfg.dbUrl || "";
+        document.getElementById("inputRoomId").value = cfg.roomId || "decaf-plant-1";
+        document.getElementById("inputAuthToken").value = cfg.authToken || "";
+        const resBox = document.getElementById("testResultBox");
+        resBox.className = "test-result";
+        resBox.textContent = "";
+        updateModalModeUI();
+        document.getElementById("syncModal").classList.add("open");
+      }
+
+      function closeSyncModal() {
+        document.getElementById("syncModal").classList.remove("open");
+      }
+
+      function updateModalModeUI() {
+        document.getElementById("btnModeLocal").classList.toggle("active", modalMode === "local");
+        document.getElementById("btnModeFirebase").classList.toggle("active", modalMode === "firebase");
+        document.getElementById("cloudFields").classList.toggle("hidden", modalMode !== "firebase");
+      }
+
+      document.getElementById("btnOpenSyncModal").addEventListener("click", openSyncModal);
+      document.getElementById("btnCloseSyncModal").addEventListener("click", closeSyncModal);
+      document.getElementById("btnCancelSync").addEventListener("click", closeSyncModal);
+
+      document.getElementById("btnModeLocal").addEventListener("click", () => {
+        modalMode = "local";
+        updateModalModeUI();
+      });
+      document.getElementById("btnModeFirebase").addEventListener("click", () => {
+        modalMode = "firebase";
+        updateModalModeUI();
+      });
+
+      document.getElementById("btnTestConn").addEventListener("click", async () => {
+        const resBox = document.getElementById("testResultBox");
+        const dbUrl = document.getElementById("inputDbUrl").value.trim().replace(/\/+$/, "");
+        const roomId = document.getElementById("inputRoomId").value.trim() || "decaf-plant-1";
+        const authToken = document.getElementById("inputAuthToken").value.trim();
+
+        if (!dbUrl || !dbUrl.startsWith("https://")) {
+          resBox.className = "test-result err";
+          resBox.textContent = "올바른 https:// Firebase Realtime Database URL을 입력해 주세요.";
+          return;
+        }
+
+        resBox.className = "test-result ok";
+        resBox.textContent = "연결 테스트 중...";
+
+        try {
+          const url = buildFirebaseUrl({ dbUrl, roomId, authToken }, "state");
+          const res = await fetch(url, { cache: "no-store" });
+          if (!res.ok) throw new Error(`HTTP ${res.status} (${res.statusText})`);
+          await res.json();
+          resBox.className = "test-result ok";
+          resBox.textContent = "연결 성공! Firebase Realtime Database와 정상 통신됩니다.";
+        } catch (err) {
+          resBox.className = "test-result err";
+          resBox.textContent = `연결 실패: ${err.message} (URL 또는 DB 보안 규칙을 확인하세요)`;
+        }
+      });
+
+      document.getElementById("btnSaveSync").addEventListener("click", () => {
+        const dbUrl = document.getElementById("inputDbUrl").value.trim().replace(/\/+$/, "");
+        const roomId = document.getElementById("inputRoomId").value.trim() || "decaf-plant-1";
+        const authToken = document.getElementById("inputAuthToken").value.trim();
+
+        if (modalMode === "firebase" && !dbUrl.startsWith("https://")) {
+          const resBox = document.getElementById("testResultBox");
+          resBox.className = "test-result err";
+          resBox.textContent = "클라우드 모드에서는 https:// DB URL이 필수입니다.";
+          return;
+        }
+
+        const cfg = { mode: modalMode, dbUrl, roomId, authToken };
+        saveSyncConfig(cfg);
+        closeSyncModal();
+        showToast(modalMode === "firebase" ? "클라우드 동기화 모드로 전환되었습니다." : "로컬 동기화 모드로 전환되었습니다.");
+        pollCloudSync();
+        renderAll();
+      });
+
+      /* ========================================================================
+         8. 실시간 동기화 리스너 (storage + BroadcastChannel + 350ms 로컬 / 1200ms 클라우드)
+         ======================================================================== */
+      window.addEventListener("storage", (e) => {
+        if (e.key === STATE_KEY || e.key === LOGS_KEY || e.key === SYNC_CONFIG_KEY) {
+          renderAll();
+        }
+      });
+
+      if (typeof BroadcastChannel !== "undefined") {
+        try {
+          const bc = new BroadcastChannel(CHANNEL_NAME);
+          bc.onmessage = () => renderAll();
+        } catch (err) {
+          // 오프라인 file:// 환경 예외 무시
+        }
+      }
+
+      // 초기 구동
+      parseHashSyncConfig();
+      renderAll();
+      pollCloudSync();
+      setInterval(renderAll, 350);
+      setInterval(pollCloudSync, 1200);
+    })();
+  </script>
+</body>
+</html>
